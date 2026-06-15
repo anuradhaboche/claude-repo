@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>To-Do List</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f5f5;
+      display: flex;
+      justify-content: center;
+      padding: 60px 16px;
+      min-height: 100vh;
+    }
+
+    .container {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      padding: 32px;
+      width: 100%;
+      max-width: 480px;
+      height: fit-content;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      color: #1a1a1a;
+      margin-bottom: 4px;
+    }
+
+    /* Date navigation */
+    .date-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      margin-top: 16px;
+      gap: 8px;
+    }
+
+    .date-nav a {
+      text-decoration: none;
+      color: #6c63ff;
+      font-size: 0.9rem;
+      padding: 6px 12px;
+      border: 1.5px solid #e0deff;
+      border-radius: 8px;
+      transition: background 0.2s;
+    }
+
+    .date-nav a:hover {
+      background: #f0efff;
+    }
+
+    .date-nav a.disabled {
+      color: #ccc;
+      border-color: #eee;
+      pointer-events: none;
+    }
+
+    .date-label {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #444;
+      text-align: center;
+    }
+
+    .today-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      background: #6c63ff;
+      color: white;
+      border-radius: 4px;
+      padding: 1px 6px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .jump-today {
+      display: block;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #6c63ff;
+      text-decoration: none;
+      margin-bottom: 16px;
+    }
+
+    .jump-today:hover { text-decoration: underline; }
+
+    /* Add form — hidden on past days */
+    .add-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .add-form input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .add-form input:focus { border-color: #6c63ff; }
+
+    .add-form button {
+      padding: 10px 18px;
+      background: #6c63ff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .add-form button:hover { background: #574fd6; }
+
+    .past-note {
+      font-size: 0.85rem;
+      color: #aaa;
+      margin-bottom: 20px;
+      font-style: italic;
+    }
+
+    .empty {
+      text-align: center;
+      color: #aaa;
+      font-size: 0.9rem;
+      padding: 24px 0;
+    }
+
+    .task-list { list-style: none; }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .task-item:last-child { border-bottom: none; }
+
+    .task-item a.toggle {
+      text-decoration: none;
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+
+    .task-text {
+      flex: 1;
+      font-size: 0.95rem;
+      color: #333;
+    }
+
+    .task-text.done {
+      text-decoration: line-through;
+      color: #aaa;
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #ccc;
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: color 0.2s;
+      padding: 0 4px;
+      text-decoration: none;
+    }
+
+    .delete-btn:hover { color: #e74c3c; }
+
+    .summary {
+      margin-top: 16px;
+      font-size: 0.82rem;
+      color: #aaa;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>My To-Do List</h1>
+
+    <div class="date-nav">
+      <a href="/?date={{ prev_day }}">← Prev</a>
+      <span class="date-label">
+        {{ selected }}
+        {% if is_today %}<span class="today-badge">Today</span>{% endif %}
+      </span>
+      <a href="/?date={{ next_day }}">Next →</a>
+    </div>
+
+    {% if not is_today %}
+      <a class="jump-today" href="/">↩ Back to today</a>
+    {% endif %}
+
+    <form class="add-form" action="/add" method="POST">
+      <input type="hidden" name="date" value="{{ selected }}" />
+      <input type="text" name="task" placeholder="Add a new task..." autofocus required />
+      <button type="submit">Add</button>
+    </form>
+
+    {% if tasks %}
+      <ul class="task-list">
+        {% for task in tasks %}
+          <li class="task-item">
+            <a class="toggle" href="/toggle/{{ task.id }}?date={{ selected }}" title="Toggle complete">
+              {{ "✅" if task.done else "⬜" }}
+            </a>
+            <span class="task-text {{ 'done' if task.done }}">{{ task.text }}</span>
+            <a class="delete-btn" href="/delete/{{ task.id }}?date={{ selected }}" title="Delete">✕</a>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="summary">
+        {{ tasks | selectattr("done") | list | length }} of {{ tasks | length }} completed
+      </p>
+    {% else %}
+      <p class="empty">No tasks for this day.</p>
+    {% endif %}
+  </div>
+</body>
+</html>
